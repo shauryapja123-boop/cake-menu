@@ -2,11 +2,24 @@ const preview = document.getElementById('image-preview');
 const previewImage = document.getElementById('image-preview-full');
 
 function prepareMenuImage(image) {
+  let frame = image.closest('.product-image-frame');
+  if (!frame) {
+    frame = document.createElement('div');
+    frame.className = 'product-image-frame';
+    image.parentNode.insertBefore(frame, image);
+    frame.append(image);
+  }
+  if (image.src) {
+    frame.style.setProperty('--product-image', `url("${image.src}")`);
+  }
   image.tabIndex = 0;
   image.setAttribute('role', 'button');
   image.setAttribute('aria-label', `View full-size image: ${image.alt}`);
   image.title = 'View full-size image';
 }
+
+const content = document.getElementById('content');
+prepareAddedImages(content);
 
 function prepareAddedImages(node) {
   if (node.nodeType !== Node.ELEMENT_NODE) return;
@@ -16,7 +29,7 @@ function prepareAddedImages(node) {
 
 new MutationObserver(records => {
   records.forEach(record => record.addedNodes.forEach(prepareAddedImages));
-}).observe(document.getElementById('content'), { childList: true, subtree: true });
+}).observe(content, { childList: true, subtree: true });
 
 function showImagePreview(image) {
   previewImage.src = image.src;
