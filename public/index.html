@@ -3,57 +3,225 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>A Piece of Cake</title>
+  <meta name="theme-color" content="#160f10">
+  <meta name="description" content="Handcrafted cakes and freshly baked treats from A Piece Of Cake.">
+  <title>A Piece Of Cake</title>
   <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap');
     *{box-sizing:border-box}
-    :root{--brown:#48291c;--cream:#fff8ed;--gold:#c79b61;--rose:#a96f52}
-    body{margin:0;background:var(--cream);color:var(--brown);font:16px system-ui,-apple-system,sans-serif}
-    h1,h2,h3{font-family:Georgia,'Times New Roman',serif}
-    header{position:sticky;top:0;z-index:20;background:rgba(72,41,28,.96);backdrop-filter:blur(12px);color:var(--cream);padding:14px 5%;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;border-bottom:1px solid rgba(255,255,255,.08)}
-    header h1{margin:0;font-size:clamp(20px,3vw,30px);letter-spacing:2px}
-    button,input,select,textarea{font:inherit;padding:10px 13px;border:1px solid #d9c4ac;border-radius:10px;margin:4px}
-    button{background:var(--brown);color:white;cursor:pointer;transition:.2s ease}button:hover{background:var(--rose);transform:translateY(-1px)}
-    main{max-width:1200px;margin:auto;padding:28px 20px 20px}
-    .hero{position:relative;min-height:clamp(420px,65vh,620px);overflow:hidden;border-radius:28px;background:#1e120d;box-shadow:0 24px 60px rgba(72,41,28,.16)}
-    .hero video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-    .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(34,18,12,.82) 0%,rgba(34,18,12,.38) 52%,rgba(34,18,12,.08) 100%)}
-    .hero-copy{position:absolute;z-index:2;left:clamp(24px,7%,70px);bottom:clamp(24px,8%,68px);max-width:580px;color:#fff}
-    .eyebrow{display:inline-flex;align-items:center;gap:8px;margin:0 0 14px;text-transform:uppercase;letter-spacing:3px;font-size:12px;font-weight:700;color:#f3d5a5}
-    .eyebrow::before{content:"";width:32px;height:1px;background:#f3d5a5}
-    .hero h2{margin:0;font-size:clamp(42px,7vw,78px);line-height:.95;letter-spacing:-2px;text-wrap:balance}
-    .hero-copy p{font-size:clamp(15px,2vw,20px);margin:18px 0 0;color:#fffaf2}
-    .hero-badge{position:absolute;z-index:3;right:22px;top:22px;padding:10px 15px;border:1px solid rgba(255,255,255,.5);border-radius:999px;color:white;background:rgba(34,18,12,.28);backdrop-filter:blur(8px);font-size:13px}
-    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
-    .tile{background:white;padding:16px;border-radius:16px;border:1px solid #e7d5c0;box-shadow:0 8px 24px rgba(72,41,28,.05)}
-    .tile img{width:100%;height:165px;object-fit:cover;border-radius:10px}
-    .muted{color:#80634f}dialog{border:0;border-radius:18px;width:min(95%,550px);max-height:90vh;overflow:auto}dialog::backdrop{background:#0007}input,textarea{max-width:100%}
-    footer{text-align:center;padding:25px}
-    nav{margin:24px 0 18px}nav button{border:0;border-radius:999px;background:#ead9c2;color:var(--brown);font-weight:700}nav button:hover{background:var(--brown);color:white}
-    #message{color:#a52a20}#account{display:flex;align-items:center;gap:8px}
-    #account button{border:1px solid rgba(255,255,255,.35);border-radius:999px;background:transparent;color:white}
-    @media(max-width:600px){main{padding:16px 12px}.hero{min-height:480px;border-radius:20px}.hero::after{background:linear-gradient(0deg,rgba(34,18,12,.86),rgba(34,18,12,.12))}.hero-copy{left:22px;right:22px}.hero h2{letter-spacing:-1px}.hero-badge{right:14px;top:14px}}
+    :root{color:#36251f;background:#fcf8f2;font-family:'DM Sans',Arial,sans-serif;font-synthesis:none;text-rendering:optimizeLegibility;--ink:#36251f;--muted:#82736b;--berry:#a53d52;--berry-dark:#843044;--cream:#fcf8f2;--pink:#f5e8e2;--line:#e8dbd0;--serif:'Playfair Display',Georgia,serif}
+    html{scroll-behavior:smooth;scroll-padding-top:100px}
+    body{margin:0;min-width:320px;background:var(--cream)}
+    button,input,select,textarea{font:inherit}
+    button,a{cursor:pointer}
+    a{color:inherit}
+    .announcement{min-height:34px;padding:6px 16px;display:flex;align-items:center;justify-content:center;gap:12px;background:#160f10;color:#f7eee3;font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;text-align:center}
+    .announcement span{color:#e4bb8e}
+    .navbar{position:sticky;top:0;z-index:20;min-height:82px;padding:12px max(5vw,calc((100vw - 1200px)/2));display:flex;align-items:center;justify-content:space-between;gap:24px;background:rgba(22,15,16,.96);border-bottom:1px solid #fff6e817;backdrop-filter:blur(14px)}
+    .brand{display:inline-flex;align-items:center;gap:10px;flex:none;color:#fff7ed;text-decoration:none}
+    .brand-mark{color:#bd5268;font-size:31px;line-height:1}
+    .brand-copy{display:flex;flex-direction:column;gap:3px}
+    .brand-copy strong{font-family:var(--serif);font-size:20px;letter-spacing:-.04em}
+    .brand-copy small{color:#c8b7a6;font-size:8px;font-weight:700;letter-spacing:.2em}
+    .site-nav{display:flex;align-items:center;justify-content:center;gap:clamp(12px,2vw,24px)}
+    .site-nav a{color:#e6d9cd;font-size:12px;font-weight:600;text-decoration:none;transition:color .2s}
+    .site-nav a:hover,.site-nav a:focus-visible{color:#e5ba7b}
+    #account{display:flex;align-items:center;justify-content:flex-end;gap:10px;color:#e6d9cd;font-size:12px}
+    #account button,.nav-order{min-height:44px;padding:0 17px;border:1px solid #e5ba7b94;border-radius:999px;background:transparent;color:#f1d5aa;font-size:11px;font-weight:700;white-space:nowrap;transition:background .2s,border-color .2s,transform .2s}
+    #account button:hover,.nav-order:hover{background:#8e3d3b;border-color:#b8794e;transform:translateY(-2px)}
+    .nav-order{text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+    .hero{position:relative;isolation:isolate;min-height:min(760px,calc(100svh - 116px));padding:84px max(5vw,calc((100vw - 1200px)/2));display:grid;align-items:center;overflow:hidden;background:#1b1314}
+    .hero-background{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;object-position:center 45%;filter:brightness(.5)saturate(.8)blur(3px);transform:scale(1.06)}
+    .hero::before{position:absolute;inset:0;z-index:1;content:"";pointer-events:none;background:linear-gradient(90deg,#140c0cf2 0%,#140c0cd1 34%,#140c0c63 63%,#140c0c1f 100%),linear-gradient(0deg,#120b0b82,transparent 58%)}
+    .hero-copy{position:relative;z-index:2;max-width:680px}
+    .eyebrow{margin:0 0 18px;color:#d7b681;font-size:10px;font-weight:700;letter-spacing:.19em;text-transform:uppercase}
+    .hero h1,.section-heading h2,.quality-heading h2,.contact-section h2{margin:0;font-family:var(--serif);font-weight:500;letter-spacing:-.055em}
+    .hero h1{color:#fff7ed;font-size:clamp(54px,7vw,92px);line-height:1.03}
+    .hero h1 em{color:#e4af73;font-weight:500}
+    .hero-description{max-width:475px;margin:22px 0 26px;color:#e0d4cb;font-size:15px;line-height:1.8}
+    .hero-actions{display:flex;align-items:center;flex-wrap:wrap;gap:22px}
+    .button-primary{min-height:48px;padding:0 22px;display:inline-flex;align-items:center;justify-content:center;gap:16px;border:0;border-radius:999px;background:#a75444;color:#fff;font-size:12px;font-weight:700;text-decoration:none;box-shadow:0 8px 24px #00000038;transition:transform .2s,background .2s}
+    .button-primary:hover{background:#883d38;transform:translateY(-3px)}
+    .button-text{color:#e8d9cb;font-size:11px;font-weight:600;text-decoration:none}
+    .button-text:hover{color:#e5ba7b}
+    .hero-note{margin:30px 0 0;color:#e0d4cb;font-size:11px}
+    .promise-strip{min-height:64px;padding:12px 20px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:clamp(16px,4vw,56px);border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#f7efe7;color:#624e43}
+    .promise-strip span{display:inline-flex;align-items:center;gap:9px;font-size:10px;font-weight:600}
+    .promise-strip b{color:var(--berry);font-size:15px}
+    .promise-strip i{width:1px;height:20px;background:#dac9ba}
+    .quality-section{position:relative;overflow:hidden;padding:66px 24px 70px;border-bottom:1px solid var(--line);background:radial-gradient(at 50% 0,#fffdf9 0,#f8eee6 75%)}
+    .quality-heading{max-width:660px;margin:0 auto 30px;text-align:center}
+    .quality-heading .eyebrow{margin-bottom:12px}
+    .quality-heading h2{color:var(--ink);font-size:clamp(32px,4vw,46px)}
+    .quality-heading h2 em{color:var(--berry);font-weight:500}
+    .quality-heading>p:last-child{margin:12px 0 0;color:var(--muted);font-size:12px;line-height:1.7}
+    .quality-badges{max-width:790px;margin:0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+    .quality-card{min-height:116px;padding:17px 19px;display:grid;grid-template-columns:64px minmax(0,1fr) 26px;align-items:center;gap:16px;border:1px solid #e8dbd0f2;border-radius:17px;background:#fffdf9eb;box-shadow:0 12px 32px #52332512;transition:transform .25s,box-shadow .25s,border-color .25s}
+    .quality-card:hover{border-color:#dfc5b7;transform:translateY(-4px);box-shadow:0 17px 35px #5233251f}
+    .quality-icon{width:58px;height:58px;display:grid;place-items:center;border:1px solid #f0e5db;border-radius:14px;background:#fff;color:var(--berry);font-family:var(--serif);font-size:25px}
+    .quality-label{color:var(--berry);font-size:8px;font-weight:700;letter-spacing:.16em}
+    .quality-card h3{margin:5px 0 3px;color:var(--ink);font-family:var(--serif);font-size:19px;font-weight:600}
+    .quality-card p{margin:0;color:var(--muted);font-size:10px;line-height:1.5}
+    .quality-check{width:25px;height:25px;display:grid;place-items:center;border-radius:50%;background:#e7f1df;color:#527b45;font-size:13px;font-weight:700}
+    .cakes-section,.full-menu-section{max-width:1200px;margin:0 auto;padding:88px 40px 92px}
+    .section-heading{margin-bottom:35px;display:flex;align-items:end;justify-content:space-between;gap:40px}
+    .section-heading .eyebrow{margin-bottom:12px;color:var(--berry)}
+    .section-heading h2{color:var(--ink);font-size:clamp(36px,4vw,49px)}
+    .section-intro{max-width:390px;margin:0 0 5px;color:var(--muted);font-size:12px;line-height:1.8}
+    #message{margin:0 0 10px;color:var(--berry-dark);font-size:13px}
+    #nav{margin:0 0 24px;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+    #nav button{min-height:36px;margin:0;padding:7px 14px;border:1px solid #e8dbd0;border-radius:999px;background:#fffdf9;color:#624e43;font-size:11px;font-weight:700;transition:background .2s,color .2s,border-color .2s}
+    #nav button:hover,#nav button:focus-visible{border-color:var(--berry);background:var(--berry);color:#fff}
+    .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
+    .tile{min-width:0;margin:0;padding:16px;overflow:hidden;border:1px solid #eee3d9;border-radius:15px;background:#fffdf9;box-shadow:0 5px 16px #5233250b;transition:transform .3s,box-shadow .3s,border-color .3s}
+    .tile:hover{border-color:#e0c3b4;transform:translateY(-5px);box-shadow:0 18px 34px #52332521}
+    .tile img{width:calc(100% + 32px);height:300px;margin:-16px -16px 16px;padding:10px;display:block;object-fit:contain;object-position:center;background:#f3e7dd;cursor:zoom-in}
+    .tile h3{margin:0 0 10px;color:var(--ink);font-family:var(--serif);font-size:18px;font-weight:600;letter-spacing:-.025em}
+    .tile p{color:var(--muted);font-size:12px;line-height:1.6}
+    .tile select,.tile input,.tile textarea{width:100%;max-width:100%;min-height:42px;margin:7px 0 0;padding:9px 11px;border:1px solid #e8dbd0;border-radius:9px;background:#fff;color:var(--ink);font-size:12px}
+    .tile input[type=checkbox]{width:auto;min-height:0}
+    .tile button{min-height:39px;margin:11px 0 0;padding:0 15px;border:0;border-radius:999px;background:#a75444;color:#fff;font-size:11px;font-weight:700;transition:background .2s,transform .2s}
+    .tile button:hover{background:#883d38;transform:translateY(-2px)}
+    .tile span{color:var(--muted);font-size:11px}
+    .full-menu-section{padding-top:28px}
+    .full-menu-section .section-heading{margin-bottom:30px}
+    .menu-media-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:22px}
+    .menu-board{min-width:0;margin:0;overflow:hidden;border:1px solid #eee3d9;border-radius:15px;background:#fffdf9;box-shadow:0 5px 16px #5233250b}
+    .menu-board img{width:100%;height:min(76vw,680px);padding:10px;display:block;object-fit:contain;background:#fffdf9}
+    .menu-board figcaption{padding:14px 16px;border-top:1px solid #f0e7de;color:#624e43;text-align:center;font-size:11px;font-weight:600}
+    .video-card{margin-top:24px;padding:14px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(220px,.9fr);align-items:center;gap:24px;border:1px solid #eee3d9;border-radius:16px;background:#fffdf9;box-shadow:0 5px 16px #5233250b}
+    .video-card video{width:100%;max-height:430px;display:block;object-fit:contain;border-radius:11px;background:#201513}
+    .video-copy{padding:12px 20px}
+    .video-copy h3{margin:0;color:var(--ink);font-family:var(--serif);font-size:clamp(24px,3vw,36px);font-weight:500}
+    .video-copy p{color:var(--muted);font-size:12px;line-height:1.8}
+    .contact-section{padding:66px 24px;text-align:center;background:#f7efe7}
+    .contact-section .eyebrow{color:var(--berry)}
+    .contact-section h2{color:var(--ink);font-size:clamp(32px,4vw,48px)}
+    .contact-section p{color:var(--muted);font-size:13px}
+    .contact-section .button-primary{margin-top:14px}
+    footer{padding:30px max(5vw,calc((100vw - 1200px)/2));display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;background:#160f10;color:#c8b7a6;font-size:11px}
+    footer a{color:#e6d9cd;text-decoration:none}
+    footer a:hover{color:#e5ba7b}
+    dialog{width:min(95%,550px);max-height:90vh;padding:20px;overflow:auto;border:1px solid var(--line);border-radius:18px;background:var(--cream);color:var(--ink);box-shadow:0 24px 70px #0003}
+    dialog::backdrop{background:#160f10b8;backdrop-filter:blur(4px)}
+    dialog button{min-height:38px;margin:5px;padding:0 14px;border:0;border-radius:999px;background:#a75444;color:#fff;font-size:12px;font-weight:700}
+    dialog input{max-width:100%;margin:5px;padding:10px 12px;border:1px solid #d9c4ac;border-radius:9px}
+    .image-preview{width:fit-content;max-width:95vw;padding:16px;text-align:center}
+    .image-preview img{width:auto;max-width:100%;height:auto;max-height:78vh;margin:12px auto 0;display:block;object-fit:contain}
+    @media(max-width:980px){.site-nav{gap:14px}.site-nav a{font-size:11px}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.cakes-section,.full-menu-section{padding-right:28px;padding-left:28px}}
+    @media(max-width:700px){.navbar{padding:12px 20px;flex-wrap:wrap}.site-nav{order:3;width:100%;justify-content:center;flex-wrap:wrap;padding:8px 0 2px}.nav-order{display:none}.hero{min-height:660px;padding:64px 24px}.hero::before{background:linear-gradient(0deg,#140c0cf2 0%,#140c0c9c 48%,#140c0c63 100%)}.hero h1{font-size:clamp(48px,12vw,70px)}.quality-badges{grid-template-columns:1fr}.section-heading{align-items:start;flex-direction:column;gap:10px}.cakes-section,.full-menu-section{padding:66px 18px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.tile{padding:12px}.tile img{width:calc(100% + 24px);height:250px;margin:-12px -12px 13px}.menu-media-grid{grid-template-columns:1fr}.menu-board img{height:min(118vw,680px)}.video-card{grid-template-columns:1fr;gap:12px}.video-copy{padding:10px 4px}footer{justify-content:center;text-align:center}}
+    @media(max-width:420px){.site-nav{gap:14px}.site-nav a{font-size:10px}.brand-copy strong{font-size:17px}.brand-copy small{font-size:7px}.grid{grid-template-columns:1fr}.tile img{height:300px}.announcement{font-size:8px;letter-spacing:.08em}.quality-card{grid-template-columns:54px minmax(0,1fr) 24px;gap:10px;padding:14px}.quality-icon{width:50px;height:50px}}
   </style>
 </head>
 <body>
-  <header><h1>A PIECE OF CAKE</h1><div id="account"></div></header>
+  <div class="announcement">Freshly baked, thoughtfully made <span>✦</span> 100% pure veg cakes</div>
+  <header class="navbar">
+    <a class="brand" href="#home" aria-label="A Piece Of Cake home">
+      <span class="brand-mark" aria-hidden="true">✿</span>
+      <span class="brand-copy"><strong>A Piece Of Cake</strong><small>HANDCRAFTED WITH LOVE</small></span>
+    </a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <a href="#cakes">Our cakes</a>
+      <a href="#menu">Full menu</a>
+      <a href="#about">Our promise</a>
+      <a href="https://instagram.com/apieceofcakedelhi" target="_blank" rel="noreferrer">Instagram ↗</a>
+    </nav>
+    <div id="account"></div>
+  </header>
   <main>
-    <section class="hero" aria-label="A Piece of Cake showcase">
-      <video autoplay muted loop playsinline poster="images/1.jpg">
+    <section class="hero" id="home" aria-label="A Piece Of Cake">
+      <video class="hero-background" autoplay muted loop playsinline poster="images/1.jpg">
         <source src="bakery-showcase.mp4" type="video/mp4">
       </video>
-      <div class="hero-badge">100% Pure Veg • Eggless</div>
       <div class="hero-copy">
-        <p class="eyebrow">Baked for your moments</p>
-        <h2>Handcrafted with love</h2>
-        <p>Customised cakes and fresh treats, made beautifully for every celebration.</p>
+        <p class="eyebrow">✦ &nbsp; Personalized cakes · Delhi</p>
+        <h1>A wish, written<br>in <em>chocolate.</em></h1>
+        <p class="hero-description">Handcrafted cakes with a personal message, baked fresh for birthdays and every moment worth celebrating.</p>
+        <div class="hero-actions">
+          <a class="button-primary" href="#cakes">Find your cake <span aria-hidden="true">↗</span></a>
+          <a class="button-text" href="#menu">View the full menu</a>
+        </div>
+        <p class="hero-note">Made fresh with care, for your special moments.</p>
       </div>
     </section>
-    <p id="message" role="alert"></p>
-    <nav id="nav"></nav>
-    <div id="content"></div>
+    <section class="promise-strip" aria-label="Our baking promises">
+      <span><b aria-hidden="true">✿</b> 100% pure veg</span><i></i>
+      <span><b aria-hidden="true">♧</b> Eggless treats</span><i></i>
+      <span><b aria-hidden="true">✦</b> Freshly baked</span><i></i>
+      <span><b aria-hidden="true">♡</b> Made with love</span>
+    </section>
+    <section class="quality-section" id="about">
+      <div class="quality-heading">
+        <p class="eyebrow">Made with care</p>
+        <h2>Good food starts with <em>good care.</em></h2>
+        <p>Every bake is made with quality ingredients and attention to the little details that make a celebration special.</p>
+      </div>
+      <div class="quality-badges">
+        <article class="quality-card">
+          <span class="quality-icon" aria-hidden="true">✓</span>
+          <div><span class="quality-label">REGISTERED</span><h3>FSSAI Registered</h3><p>Food safety standards, always at the heart of our kitchen.</p></div>
+          <span class="quality-check" aria-hidden="true">✓</span>
+        </article>
+        <article class="quality-card">
+          <span class="quality-icon" aria-hidden="true">✦</span>
+          <div><span class="quality-label">QUALITY FIRST</span><h3>Lab Tested</h3><p>Thoughtful ingredients and careful preparation in every batch.</p></div>
+          <span class="quality-check" aria-hidden="true">✓</span>
+        </article>
+      </div>
+    </section>
+    <section class="cakes-section" id="cakes">
+      <div class="section-heading">
+        <div><p class="eyebrow">Baked for your moments</p><h2>Our little cake shop</h2></div>
+        <p class="section-intro">Find a favourite for your celebration or pick up a freshly baked treat. Choose a size, add a note, and order for pickup.</p>
+      </div>
+      <p id="message" role="alert"></p>
+      <nav id="nav" aria-label="Menu categories"></nav>
+      <div id="content"></div>
+    </section>
+    <section class="full-menu-section" id="menu">
+      <div class="section-heading">
+        <div><p class="eyebrow">A little something for everyone</p><h2>Our full menu</h2></div>
+        <p class="section-intro">Take a closer look at our celebration cakes, freshly baked treats, and cafe combos.</p>
+      </div>
+      <div class="menu-media-grid">
+        <figure class="menu-board">
+          <img src="menu/cakes-menu.jpg" alt="A Piece Of Cake celebration cake menu with cake designs and prices" loading="lazy" decoding="async">
+          <figcaption>Celebration cakes menu</figcaption>
+        </figure>
+        <figure class="menu-board">
+          <img src="menu/bakery-cafe-menu.jpg" alt="Bakery and cafe menu with muffins, plum cakes, brownies, and cafe combos" loading="lazy" decoding="async">
+          <figcaption>Bakery &amp; cafe menu</figcaption>
+        </figure>
+      </div>
+      <div class="video-card">
+        <video controls playsinline preload="none" poster="images/1.jpg">
+          <source src="bakery-showcase.mp4" type="video/mp4">
+        </video>
+        <div class="video-copy">
+          <p class="eyebrow">Fresh from our kitchen</p>
+          <h3>A little look behind the bakes</h3>
+          <p>See the care and creativity that go into the treats we make for your special moments.</p>
+        </div>
+      </div>
+    </section>
+    <section class="contact-section">
+      <p class="eyebrow">Made just for you</p>
+      <h2>Celebrations taste better<br>with something made for you.</h2>
+      <p>Tell us what you’re celebrating and let’s make it a little sweeter.</p>
+      <a class="button-primary" href="#cakes">Browse cakes <span aria-hidden="true">↗</span></a>
+    </section>
   </main>
-  <footer>Instagram @apieceofcakedelhi · 8766308478</footer>
+  <footer>
+    <span>© A Piece Of Cake · Handcrafted with love</span>
+    <a href="https://instagram.com/apieceofcakedelhi" target="_blank" rel="noreferrer">Instagram @apieceofcakedelhi ↗</a>
+    <a href="https://wa.me/918766308478" target="_blank" rel="noreferrer">WhatsApp · 8766308478</a>
+  </footer>
   <dialog id="modal"></dialog>
+  <dialog id="image-preview" class="image-preview" aria-label="Full-size menu image">
+    <button id="close-image-preview" type="button">Close</button>
+    <img id="image-preview-full" alt="">
+  </dialog>
   <script src="app.js"></script>
+  <script src="menu-media.js"></script>
 </body>
 </html>
