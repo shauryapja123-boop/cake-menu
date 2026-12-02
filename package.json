@@ -1,0 +1,1 @@
+{"name":"a-piece-of-cake","version":"1.0.0","scripts":{"start":"node server.js","dev":"node --watch server.js"},"dependencies":{"express":"^4.21.2","express-session":"^1.18.1","bcryptjs":"^2.4.3","better-sqlite3":"^11.10.0"}}
