@@ -10,14 +10,26 @@ const app = express();
 const isVercel = Boolean(process.env.VERCEL);
 const isProduction = isVercel || process.env.NODE_ENV === 'production';
 const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-const pool = databaseUrl
-  ? new Pool({
+const databaseSslCa = process.env.DATABASE_SSL_CA
+  ? process.env.DATABASE_SSL_CA.replace(/\\n/g, '\n')
+  : null;
+const poolConfig = databaseUrl
+  ? {
       connectionString: databaseUrl,
       max: 1,
       idleTimeoutMillis: 10000,
       connectionTimeoutMillis: 10000
-    })
+    }
   : null;
+if (poolConfig && databaseSslCa) {
+  const connectionUrl = new URL(databaseUrl);
+  for (const option of ['sslmode', 'sslcert', 'sslkey', 'sslrootcert']) {
+    connectionUrl.searchParams.delete(option);
+  }
+  poolConfig.connectionString = connectionUrl.toString();
+  poolConfig.ssl = { ca: databaseSslCa, rejectUnauthorized: true };
+}
+const pool = poolConfig ? new Pool(poolConfig) : null;
 const sql = pool
   ? async (strings, ...values) => {
       let text = strings[0];

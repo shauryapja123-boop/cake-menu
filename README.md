@@ -17,7 +17,7 @@ The old built-in demo manager/customer credentials are disabled at startup. Conf
 
 SQLite files and in-memory sessions are not persistent in Vercel Functions. Production must use Supabase Postgres and the persistent session table provided by the app.
 
-In Supabase, open your project and choose **Connect** to get its Postgres connection string. For Vercel, use the Supabase transaction pooler connection string (port 6543). Then, in the Vercel project settings, add these environment variables for every environment you use:
+In Supabase, open your project and choose **Connect → Transaction pooler** to get its Postgres connection string (port 6543), which is intended for serverless deployments. Then, in the Vercel project settings, add these environment variables for every environment you use:
 
 - `DATABASE_URL`: Supabase Postgres pooler connection string.
 - `SESSION_SECRET`: a unique random secret of at least 32 characters.
@@ -27,6 +27,8 @@ In Supabase, open your project and choose **Connect** to get its Postgres connec
 Do not commit `.env` or paste private keys/passwords into chat. The schema and initial menu are created automatically when the API first connects. If the required Vercel variables are missing, the frontend remains available but the API responds with a setup error.
 
 The app connects directly to Supabase Postgres using the server-side `DATABASE_URL`; do not expose this connection string in browser code. Changing from another database does not copy its existing users or orders. The Supabase database starts with the app schema and initial menu.
+
+If Vercel logs report a certificate-chain error, download the CA certificate from **Supabase → Database Settings → SSL Configuration** and add it as the optional `DATABASE_SSL_CA` environment variable in Vercel. Keep certificate verification enabled; do not disable TLS verification. After changing environment variables, redeploy so the new values are applied.
 
 ## Orders, delivery, and payments
 
