@@ -2,13 +2,15 @@
   "name": "a-piece-of-cake",
   "version": "1.0.0",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js"
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "node --env-file-if-exists=.env --watch server.js",
+    "test": "node --test"
   },
   "engines": {
     "node": "26.x"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "bcryptjs": "^2.4.3",
     "better-sqlite3": "^13.2.0",
     "express": "^4.21.2",
