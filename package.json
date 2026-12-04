@@ -10,10 +10,10 @@
     "node": "26.x"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.2.2",
     "bcryptjs": "^2.4.3",
     "better-sqlite3": "^13.2.0",
     "express": "^4.21.2",
-    "express-session": "^1.18.1"
+    "express-session": "^1.18.1",
+    "pg": "^8.23.1"
   }
 }

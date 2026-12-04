@@ -60,7 +60,7 @@ async function startServer() {
 
 async function restartServer() {
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-  app.locals.close();
+  await app.locals.close();
   delete require.cache[require.resolve('../server')];
   app = require('../server');
   await app.locals.ready;
@@ -69,7 +69,7 @@ async function restartServer() {
 
 test.after(async () => {
   if (server) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-  app.locals.close();
+  await app.locals.close();
   fs.rmSync(testDirectory, { recursive: true, force: true });
 });
 

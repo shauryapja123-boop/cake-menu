@@ -3,13 +3,31 @@ const session = require('express-session');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const Database = require('better-sqlite3');
-const { neon } = require('@neondatabase/serverless');
+const { Pool } = require('pg');
 const path = require('path');
 
 const app = express();
 const isVercel = Boolean(process.env.VERCEL);
 const isProduction = isVercel || process.env.NODE_ENV === 'production';
-const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null;
+const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+const pool = databaseUrl
+  ? new Pool({
+      connectionString: databaseUrl,
+      max: 1,
+      idleTimeoutMillis: 10000,
+      connectionTimeoutMillis: 10000
+    })
+  : null;
+const sql = pool
+  ? async (strings, ...values) => {
+      let text = strings[0];
+      for (let index = 0; index < values.length; index += 1) {
+        text += `$${index + 1}${strings[index + 1]}`;
+      }
+      const result = await pool.query(text, values);
+      return result.rows;
+    }
+  : null;
 const sqlite = sql || isProduction
   ? null
   : new Database(process.env.SQLITE_PATH || path.join(__dirname, 'bakery.db'));
@@ -684,8 +702,9 @@ if (require.main === module) {
 }
 
 app.locals.ready = databaseReady;
-app.locals.close = () => {
+app.locals.close = async () => {
   if (sqlite && sqlite.open) sqlite.close();
+  if (pool) await pool.end();
 };
 
 module.exports = app;
