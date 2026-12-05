@@ -8,6 +8,9 @@ const Database = require('better-sqlite3');
 const testDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'bakery-order-flow-'));
 process.env.NODE_ENV = 'test';
 delete process.env.VERCEL;
+delete process.env.DATABASE_URL;
+delete process.env.POSTGRES_URL;
+delete process.env.DATABASE_SSL_CA;
 process.env.SQLITE_PATH = path.join(testDirectory, 'bakery-test.db');
 process.env.SESSION_SECRET = 'test-session-secret-with-more-than-thirty-two-characters';
 process.env.MANAGER_EMAIL = 'manager@example.test';
@@ -48,7 +51,6 @@ async function request(endpoint, { method = 'GET', body, cookie } = {}) {
 
 test.before(async () => {
   app = require('../server');
-  await app.locals.ready;
   await startServer();
 });
 
@@ -63,7 +65,6 @@ async function restartServer() {
   await app.locals.close();
   delete require.cache[require.resolve('../server')];
   app = require('../server');
-  await app.locals.ready;
   await startServer();
 }
 
@@ -71,6 +72,23 @@ test.after(async () => {
   if (server) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   await app.locals.close();
   fs.rmSync(testDirectory, { recursive: true, force: true });
+});
+
+test('static pages and assets are available without initializing the database', async () => {
+  assert.equal(app.locals.databaseInitializationState().initialized, false);
+  const vercelConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8'));
+  assert.equal(vercelConfig.builds, undefined);
+  assert.equal(vercelConfig.routes, undefined);
+
+  const [home, appScript, productImage] = await Promise.all([
+    fetch(baseUrl),
+    fetch(`${baseUrl}/app.js`),
+    fetch(`${baseUrl}/images/1.jpg`)
+  ]);
+  assert.equal(home.status, 200);
+  assert.equal(appScript.status, 200);
+  assert.equal(productImage.status, 200);
+  assert.equal(app.locals.databaseInitializationState().initialized, false);
 });
 
 test('customers can register, place delivery orders, and track manager updates', async () => {

@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const Database = require('better-sqlite3');
 const { Pool } = require('pg');
 const path = require('path');
+const { createLazyInitializer } = require('./lib/lazy-initializer');
 
 const app = express();
 const isVercel = Boolean(process.env.VERCEL);
@@ -13,7 +14,7 @@ const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 const databaseSslCa = process.env.DATABASE_SSL_CA
   ? process.env.DATABASE_SSL_CA.replace(/\\n/g, '\n')
   : null;
-const poolConfig = databaseUrl
+const poolOptions = databaseUrl
   ? {
       connectionString: databaseUrl,
       max: 1,
@@ -21,32 +22,11 @@ const poolConfig = databaseUrl
       connectionTimeoutMillis: 10000
     }
   : null;
-if (poolConfig && databaseSslCa) {
-  const connectionUrl = new URL(databaseUrl);
-  for (const option of ['sslmode', 'sslcert', 'sslkey', 'sslrootcert']) {
-    connectionUrl.searchParams.delete(option);
-  }
-  poolConfig.connectionString = connectionUrl.toString();
-  poolConfig.ssl = { ca: databaseSslCa, rejectUnauthorized: true };
-}
-const pool = poolConfig ? new Pool(poolConfig) : null;
-const sql = pool
-  ? async (strings, ...values) => {
-      let text = strings[0];
-      for (let index = 0; index < values.length; index += 1) {
-        text += `$${index + 1}${strings[index + 1]}`;
-      }
-      const result = await pool.query(text, values);
-      return result.rows;
-    }
-  : null;
-const sqlite = sql || isProduction
-  ? null
-  : new Database(process.env.SQLITE_PATH || path.join(__dirname, 'bakery.db'));
-const db = sql || sqlite;
+let pool = null;
+let sqlite = null;
 const productionConfigErrors = [];
 
-if (isProduction && !sql) productionConfigErrors.push('DATABASE_URL');
+if (isProduction && !databaseUrl) productionConfigErrors.push('DATABASE_URL or POSTGRES_URL');
 if (isProduction && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32)) {
   productionConfigErrors.push('SESSION_SECRET (at least 32 characters)');
 }
@@ -55,11 +35,81 @@ if (isProduction && (!process.env.MANAGER_EMAIL || !process.env.MANAGER_PASSWORD
 }
 
 if (isVercel) app.set('trust proxy', 1);
-if (sqlite) {
-  sqlite.pragma('journal_mode = WAL');
-  sqlite.pragma('foreign_keys = ON');
-}
+app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json({ limit: '100kb' }));
+
+function getDatabaseEndpointKind() {
+  if (!databaseUrl) return 'unconfigured';
+  try {
+    const hostname = new URL(databaseUrl).hostname.toLowerCase();
+    if (hostname.endsWith('.pooler.supabase.com')) return 'supabase-pooler';
+    if (hostname.endsWith('.supabase.co')) return 'supabase-direct';
+    return 'custom-postgres';
+  } catch {
+    return 'invalid-url';
+  }
+}
+
+function logDatabaseFailure(stage, error) {
+  const code = error && typeof error.code === 'string' && /^[A-Z0-9_-]{1,48}$/i.test(error.code)
+    ? error.code
+    : 'UNKNOWN';
+  const name = error && typeof error.name === 'string' && /^[A-Za-z]+Error$/.test(error.name)
+    ? error.name
+    : 'Error';
+  console.error('Bakery database failure', {
+    stage,
+    code,
+    name,
+    endpoint: getDatabaseEndpointKind(),
+    sslCaConfigured: Boolean(databaseSslCa)
+  });
+}
+
+function createSql(execute) {
+  return async (strings, ...values) => {
+    let text = strings[0];
+    for (let index = 0; index < values.length; index += 1) {
+      text += `$${index + 1}${strings[index + 1]}`;
+    }
+    const result = await execute(text, values);
+    return result.rows;
+  };
+}
+
+function createPoolOptions() {
+  const options = { ...poolOptions };
+  if (databaseSslCa) {
+    const connectionUrl = new URL(databaseUrl);
+    for (const option of ['sslmode', 'sslcert', 'sslkey', 'sslrootcert']) {
+      connectionUrl.searchParams.delete(option);
+    }
+    options.connectionString = connectionUrl.toString();
+    options.ssl = { ca: databaseSslCa, rejectUnauthorized: true };
+  }
+  return options;
+}
+
+function getPool() {
+  if (!pool && poolOptions) {
+    pool = new Pool(createPoolOptions());
+    pool.on('error', error => logDatabaseFailure('idle-pool', error));
+  }
+  return pool;
+}
+
+const sql = databaseUrl
+  ? createSql((text, values) => getPool().query(text, values))
+  : null;
+
+function getSqlite() {
+  if (!sqlite) {
+    sqlite = new Database(process.env.SQLITE_PATH || path.join(__dirname, 'bakery.db'));
+    sqlite.pragma('journal_mode = WAL');
+    sqlite.pragma('foreign_keys = ON');
+  }
+  return sqlite;
+}
 
 class ApiError extends Error {
   constructor(status, message) {
@@ -105,7 +155,7 @@ function ensureSqliteColumn(table, column, definition) {
   if (!columns.includes(column)) sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
 }
 
-async function seedManager() {
+async function seedManager(query = sql) {
   const email = String(process.env.MANAGER_EMAIL || '').trim().toLowerCase();
   const password = process.env.MANAGER_PASSWORD || '';
   if (Boolean(email) !== Boolean(password)) {
@@ -117,21 +167,21 @@ async function seedManager() {
     }
 
     const existing = sql
-      ? (await sql`SELECT id, password FROM users WHERE email = ${email} LIMIT 1`)[0]
+      ? (await query`SELECT id, password FROM users WHERE email = ${email} LIMIT 1`)[0]
       : sqlite.prepare('SELECT id, password FROM users WHERE email = ?').get(email);
     const passwordHash = existing && await bcrypt.compare(password, existing.password)
       ? existing.password
       : await bcrypt.hash(password, 12);
     if (!existing) {
       if (sql) {
-        await sql`INSERT INTO users (email, name, password, role) VALUES (${email}, 'Store Manager', ${passwordHash}, 'manager') ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, password = EXCLUDED.password, role = EXCLUDED.role`;
+        await query`INSERT INTO users (email, name, password, role) VALUES (${email}, 'Store Manager', ${passwordHash}, 'manager') ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, password = EXCLUDED.password, role = EXCLUDED.role`;
       } else {
         sqlite.prepare('INSERT INTO users (email, name, password, role) VALUES (?, ?, ?, ?)')
           .run(email, 'Store Manager', passwordHash, 'manager');
       }
     } else {
       if (sql) {
-        await sql`UPDATE users SET name = 'Store Manager', password = ${passwordHash}, role = 'manager' WHERE id = ${existing.id}`;
+        await query`UPDATE users SET name = 'Store Manager', password = ${passwordHash}, role = 'manager' WHERE id = ${existing.id}`;
       } else {
         sqlite.prepare('UPDATE users SET name = ?, password = ?, role = ? WHERE id = ?')
           .run('Store Manager', passwordHash, 'manager', existing.id);
@@ -140,11 +190,11 @@ async function seedManager() {
   }
 
   const allManagers = sql
-    ? await sql`SELECT email FROM users WHERE role = 'manager'`
+    ? await query`SELECT email FROM users WHERE role = 'manager'`
     : sqlite.prepare('SELECT email FROM users WHERE role = ?').all('manager');
   for (const manager of allManagers.filter(row => row.email !== email)) {
     const inaccessiblePassword = await bcrypt.hash(crypto.randomBytes(48).toString('base64url'), 12);
-    if (sql) await sql`UPDATE users SET role = 'customer', password = ${inaccessiblePassword} WHERE email = ${manager.email}`;
+    if (sql) await query`UPDATE users SET role = 'customer', password = ${inaccessiblePassword} WHERE email = ${manager.email}`;
     else sqlite.prepare('UPDATE users SET role = ?, password = ? WHERE email = ?')
       .run('customer', inaccessiblePassword, manager.email);
   }
@@ -152,34 +202,37 @@ async function seedManager() {
   for (const demoEmail of ['customer@apieceofcake.local', 'manager@apieceofcake.local']) {
     if (demoEmail === email) continue;
     const inaccessiblePassword = await bcrypt.hash(crypto.randomBytes(48).toString('base64url'), 12);
-    if (sql) await sql`UPDATE users SET password = ${inaccessiblePassword}, role = CASE WHEN role = 'manager' THEN 'customer' ELSE role END WHERE email = ${demoEmail}`;
+    if (sql) await query`UPDATE users SET password = ${inaccessiblePassword}, role = CASE WHEN role = 'manager' THEN 'customer' ELSE role END WHERE email = ${demoEmail}`;
     else sqlite.prepare("UPDATE users SET password = ?, role = CASE WHEN role = 'manager' THEN 'customer' ELSE role END WHERE email = ?")
       .run(inaccessiblePassword, demoEmail);
   }
 }
 
-async function initializeDatabase() {
-  if (!db) return;
+async function initializeDatabase(query = sql) {
+  if (!sql) {
+    if (isProduction) throw new Error('Production database is not configured.');
+    getSqlite();
+  }
 
   if (sql) {
-    await sql`CREATE TABLE IF NOT EXISTS users (id BIGSERIAL PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, password TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'customer')`;
-    await sql`CREATE TABLE IF NOT EXISTS products (id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL, variants JSONB NOT NULL, available BOOLEAN NOT NULL DEFAULT TRUE)`;
-    await sql`CREATE TABLE IF NOT EXISTS orders (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id), items JSONB NOT NULL, total INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'Pending', details JSONB NOT NULL, created TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, fulfillment TEXT NOT NULL DEFAULT 'pickup', address JSONB, payment_method TEXT NOT NULL DEFAULT 'cash_at_pickup', payment_status TEXT NOT NULL DEFAULT 'unpaid', delivery_fee INTEGER NOT NULL DEFAULT 0)`;
-    await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS fulfillment TEXT NOT NULL DEFAULT 'pickup'`;
-    await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS address JSONB`;
-    await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method TEXT NOT NULL DEFAULT 'cash_at_pickup'`;
-    await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'unpaid'`;
-    await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_fee INTEGER NOT NULL DEFAULT 0`;
-    await sql`CREATE TABLE IF NOT EXISTS order_events (id BIGSERIAL PRIMARY KEY, order_id BIGINT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, event_type TEXT NOT NULL, status TEXT, payment_status TEXT, note TEXT, actor_id BIGINT REFERENCES users(id), created TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)`;
-    await sql`CREATE TABLE IF NOT EXISTS user_sessions (sid TEXT PRIMARY KEY, sess JSONB NOT NULL, expire TIMESTAMPTZ NOT NULL)`;
-    await sql`CREATE UNIQUE INDEX IF NOT EXISTS products_name_idx ON products(name)`;
-    await sql`CREATE INDEX IF NOT EXISTS orders_user_id_idx ON orders(user_id, id DESC)`;
-    await sql`CREATE INDEX IF NOT EXISTS order_events_order_id_idx ON order_events(order_id, id)`;
-    await sql`CREATE INDEX IF NOT EXISTS user_sessions_expire_idx ON user_sessions(expire)`;
-    await sql`UPDATE orders SET status = 'Confirmed' WHERE status = 'Accepted'`;
-    await sql`UPDATE orders SET status = 'Ready for pickup' WHERE status = 'Ready' AND fulfillment = 'pickup'`;
-    await sql`INSERT INTO order_events (order_id, event_type, status, note, actor_id) SELECT o.id, 'status', o.status, 'Existing order', o.user_id FROM orders o WHERE NOT EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = o.id)`;
-    await sql`DELETE FROM user_sessions WHERE expire < CURRENT_TIMESTAMP`;
+    await query`CREATE TABLE IF NOT EXISTS users (id BIGSERIAL PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, password TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'customer')`;
+    await query`CREATE TABLE IF NOT EXISTS products (id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL, variants JSONB NOT NULL, available BOOLEAN NOT NULL DEFAULT TRUE)`;
+    await query`CREATE TABLE IF NOT EXISTS orders (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id), items JSONB NOT NULL, total INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'Pending', details JSONB NOT NULL, created TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, fulfillment TEXT NOT NULL DEFAULT 'pickup', address JSONB, payment_method TEXT NOT NULL DEFAULT 'cash_at_pickup', payment_status TEXT NOT NULL DEFAULT 'unpaid', delivery_fee INTEGER NOT NULL DEFAULT 0)`;
+    await query`ALTER TABLE orders ADD COLUMN IF NOT EXISTS fulfillment TEXT NOT NULL DEFAULT 'pickup'`;
+    await query`ALTER TABLE orders ADD COLUMN IF NOT EXISTS address JSONB`;
+    await query`ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method TEXT NOT NULL DEFAULT 'cash_at_pickup'`;
+    await query`ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'unpaid'`;
+    await query`ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_fee INTEGER NOT NULL DEFAULT 0`;
+    await query`CREATE TABLE IF NOT EXISTS order_events (id BIGSERIAL PRIMARY KEY, order_id BIGINT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, event_type TEXT NOT NULL, status TEXT, payment_status TEXT, note TEXT, actor_id BIGINT REFERENCES users(id), created TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)`;
+    await query`CREATE TABLE IF NOT EXISTS user_sessions (sid TEXT PRIMARY KEY, sess JSONB NOT NULL, expire TIMESTAMPTZ NOT NULL)`;
+    await query`CREATE UNIQUE INDEX IF NOT EXISTS products_name_idx ON products(name)`;
+    await query`CREATE INDEX IF NOT EXISTS orders_user_id_idx ON orders(user_id, id DESC)`;
+    await query`CREATE INDEX IF NOT EXISTS order_events_order_id_idx ON order_events(order_id, id)`;
+    await query`CREATE INDEX IF NOT EXISTS user_sessions_expire_idx ON user_sessions(expire)`;
+    await query`UPDATE orders SET status = 'Confirmed' WHERE status = 'Accepted'`;
+    await query`UPDATE orders SET status = 'Ready for pickup' WHERE status = 'Ready' AND fulfillment = 'pickup'`;
+    await query`INSERT INTO order_events (order_id, event_type, status, note, actor_id) SELECT o.id, 'status', o.status, 'Existing order', o.user_id FROM orders o WHERE NOT EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = o.id)`;
+    await query`DELETE FROM user_sessions WHERE expire < CURRENT_TIMESTAMP`;
   } else {
     sqlite.exec(`
       CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, email TEXT UNIQUE, name TEXT, password TEXT, role TEXT);
@@ -208,12 +261,12 @@ async function initializeDatabase() {
   }
 
   const existingProducts = sql
-    ? await sql`SELECT id FROM products LIMIT 1`
+    ? await query`SELECT id FROM products LIMIT 1`
     : sqlite.prepare('SELECT id FROM products LIMIT 1').all();
   if (!existingProducts.length) {
     for (const product of menuSeed) {
       if (sql) {
-        await sql`INSERT INTO products (name, category, variants) VALUES (${product.name}, ${product.category}, ${JSON.stringify(product.variants)}::jsonb) ON CONFLICT (name) DO NOTHING`;
+        await query`INSERT INTO products (name, category, variants) VALUES (${product.name}, ${product.category}, ${JSON.stringify(product.variants)}::jsonb) ON CONFLICT (name) DO NOTHING`;
       } else {
         sqlite.prepare('INSERT INTO products (name, category, variants) VALUES (?, ?, ?)')
           .run(product.name, product.category, JSON.stringify(product.variants));
@@ -221,16 +274,47 @@ async function initializeDatabase() {
     }
   }
 
-  await seedManager();
+  await seedManager(query);
 }
 
-let databaseInitializationError = null;
-const databaseReady = db
-  ? initializeDatabase().catch(error => {
-    databaseInitializationError = error;
-    console.error('Bakery database initialization failed:', error.message);
-  })
-  : Promise.resolve();
+async function initializePostgresDatabase() {
+  const client = await getPool().connect();
+  let transactionStarted = false;
+  let releaseError = null;
+  try {
+    await client.query('BEGIN');
+    transactionStarted = true;
+    await client.query('SELECT pg_advisory_xact_lock(724092381234::bigint)');
+    const transactionSql = createSql((text, values) => client.query(text, values));
+    await initializeDatabase(transactionSql);
+    await client.query('COMMIT');
+    transactionStarted = false;
+  } catch (error) {
+    if (transactionStarted) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        releaseError = rollbackError;
+        logDatabaseFailure('rollback', rollbackError);
+      }
+    } else {
+      releaseError = error;
+    }
+    throw error;
+  } finally {
+    client.release(releaseError);
+  }
+}
+
+const databaseInitializer = createLazyInitializer(async () => {
+  try {
+    if (sql) await initializePostgresDatabase();
+    else await initializeDatabase();
+  } catch (error) {
+    logDatabaseFailure('initialize', error);
+    throw error;
+  }
+});
 
 class DatabaseSessionStore extends session.Store {
   get(sid, callback) {
@@ -251,7 +335,10 @@ class DatabaseSessionStore extends session.Store {
 
   call(operation, callback) {
     operation().then(result => callback && callback(null, result))
-      .catch(error => callback ? callback(error) : console.error('Session store operation failed:', error.message));
+      .catch(error => {
+        if (callback) callback(error);
+        else logDatabaseFailure('session-store', error);
+      });
   }
 
   async getSession(sid) {
@@ -301,17 +388,15 @@ function databaseGate(req, res, next) {
       error: `Order service setup is incomplete. Configure: ${productionConfigErrors.join(', ')}.`
     });
   }
-  databaseReady.then(() => {
-    if (!db || databaseInitializationError) {
-      return res.status(503).json({ error: 'Order service database is unavailable. Check the deployment database configuration.' });
-    }
-    next();
-  });
+  databaseInitializer.initialize().then(
+    () => next(),
+    () => res.status(503).json({ error: 'Order service database is unavailable. Check the deployment database configuration.' })
+  );
 }
 
 app.use('/api', databaseGate);
 app.use('/api', session({
-  store: db ? new DatabaseSessionStore() : undefined,
+  store: sql || !isProduction ? new DatabaseSessionStore() : undefined,
   secret: process.env.SESSION_SECRET || 'local-development-session-secret-not-for-production',
   resave: false,
   saveUninitialized: false,
@@ -696,15 +781,19 @@ app.patch('/api/products/:id', requireAuth('manager'), asyncRoute(async (req, re
   res.json({ ok: true });
 }));
 
-app.use(express.static(path.join(__dirname, 'public')));
-
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
   if (error instanceof ApiError) return res.status(error.status).json({ error: error.message });
   if (Number.isInteger(error.status) && error.status >= 400 && error.status < 500) {
     return res.status(error.status).json({ error: error.status === 413 ? 'Request body is too large.' : 'Invalid JSON request.' });
   }
-  console.error('Bakery request failed:', error.message);
+  const code = error && typeof error.code === 'string' && /^[A-Z0-9_-]{1,48}$/i.test(error.code)
+    ? error.code
+    : 'UNKNOWN';
+  const name = error && typeof error.name === 'string' && /^[A-Za-z]+Error$/.test(error.name)
+    ? error.name
+    : 'Error';
+  console.error('Bakery request failed', { code, name });
   res.status(500).json({ error: 'The request could not be completed. Please try again.' });
 });
 
@@ -713,7 +802,7 @@ if (require.main === module) {
   app.listen(port, () => console.log(`Bakery running on port ${port}`));
 }
 
-app.locals.ready = databaseReady;
+app.locals.databaseInitializationState = () => databaseInitializer.state();
 app.locals.close = async () => {
   if (sqlite && sqlite.open) sqlite.close();
   if (pool) await pool.end();
